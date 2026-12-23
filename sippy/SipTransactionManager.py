@@ -504,30 +504,30 @@ class SipTransactionManager(object):
                 if tag is not None:
                     t.ack.getHFBody('to').setTag(tag)
                 rAddr = None
-                # Some hairy code ahead
-                if msg.countHFs('contact') > 0:
-                    rTarget = msg.getHFBody('contact').getUrl().getCopy()
-                else:
-                    rTarget = None
-                routes = [x.getCopy() for x in msg.getHFBodys('record-route')]
-                routes.reverse()
-                if len(routes) > 0:
-                    if not routes[0].getUrl().lr:
-                        if rTarget is not None:
-                            routes.append(SipRoute(address = SipAddress(url = rTarget)))
-                        rTarget = routes.pop(0).getUrl()
-                        rAddr = rTarget.getTAddr()
-                    else:
-                        rAddr = routes[0].getTAddr()
-                elif rTarget is not None:
-                    rAddr = rTarget.getTAddr()
-                if rTarget is not None:
-                    t.ack.setRURI(rTarget)
-                if rAddr is not None:
-                    t.ack.setTarget(rAddr)
-                t.ack.delHFs('route')
-                t.ack.appendHeaders([SipHeader(name = 'route', body = x) for x in routes])
+                # Non-2xx ACKs use the original INVITE transaction route.
                 if code < 300:
+                    if msg.countHFs('contact') > 0:
+                        rTarget = msg.getHFBody('contact').getUrl().getCopy()
+                    else:
+                        rTarget = None
+                    routes = [x.getCopy() for x in msg.getHFBodys('record-route')]
+                    routes.reverse()
+                    if len(routes) > 0:
+                        if not routes[0].getUrl().lr:
+                            if rTarget is not None:
+                                routes.append(SipRoute(address = SipAddress(url = rTarget)))
+                            rTarget = routes.pop(0).getUrl()
+                            rAddr = rTarget.getTAddr()
+                        else:
+                            rAddr = routes[0].getTAddr()
+                    elif rTarget is not None:
+                        rAddr = rTarget.getTAddr()
+                    if rTarget is not None:
+                        t.ack.setRURI(rTarget)
+                    if rAddr is not None:
+                        t.ack.setTarget(rAddr)
+                    t.ack.delHFs('route')
+                    t.ack.appendHeaders([SipHeader(name = 'route', body = x) for x in routes])
                     t.ack.getHFBody('via').genBranch()
                 if rAddr is None:
                     rAddr = (t.address, t.userv.transport)

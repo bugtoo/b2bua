@@ -26,7 +26,7 @@ class TestFinalResponseACK(unittest.TestCase):
                    'From: <sip:a@localhost>;tag=local\r\n'
                    f'Call-ID: ack-test\r\nCSeq: 1 {method}\r\n')
         req = SipRequest(f'{method} sip:b@localhost SIP/2.0\r\n' + headers +
-                         'To: <sip:b@localhost>\r\nContent-Length: 0\r\n\r\n')
+                         'Route: <sip:127.0.0.4;lr>\r\nTo: <sip:b@localhost>\r\nContent-Length: 0\r\n\r\n')
         req.setTarget((self.peer.address, 'udp'))
         self.t = self.tm.newTransaction(req, callback, userv=self.server, cb_ifver=version)
         self.server.send_to.reset_mock()
@@ -56,6 +56,7 @@ class TestFinalResponseACK(unittest.TestCase):
         self.assertTrue(data.startswith(b'ACK sip:b@127.0.0.2 SIP/2.0'))
         self.assertIn(b';tag=remote', data)
         self.assertIn(b'Route: <sip:127.0.0.3;lr>', data)
+        self.assertNotIn(b"127.0.0.4", data)
         self.assertNotIn(b'z9hG4bKoriginal', data)
         self.assertTrue(data.endswith(b'\r\n\r\nanswer'))
         self.receive()
@@ -86,6 +87,12 @@ class TestFinalResponseACK(unittest.TestCase):
         self.receive()
         self.server.send_to.assert_called_once()
         self.assertIn(b'z9hG4bKoriginal', self.server.send_to.call_args.args[0])
+        data, address = self.server.send_to.call_args.args
+        self.assertEqual(address, self.peer.address)
+        self.assertTrue(data.startswith(b"ACK sip:b@localhost SIP/2.0"))
+        self.assertIn(b"Route: <sip:127.0.0.4;lr>", data)
+        self.assertNotIn(b"127.0.0.3", data)
+        self.assertIn(b";tag=remote", data)
         self.assertFalse(self.tm.tclient)
 
     def test_non_invite_final(self):
