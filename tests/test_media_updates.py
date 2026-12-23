@@ -666,6 +666,30 @@ class TestLateMediaAck(unittest.TestCase):
         self.assertIs(ua.pending_tr, ua.tr)
         self.assertIsInstance(ua.state, UaStateConnected)
 
+    def test_only_latest_update_follows_pending_ack(self):
+        ua, tm, events = make_ua()
+        ua.state = UaStateConnected(ua)
+        ua.tr.ack = Mock(spec=SipRequest)
+        ua.deferACK(ua.tr, MsgBody(SDP))
+        ua.recvEvent(CCEventUpdate(MsgBody(SDP)))
+        latest = MsgBody(SDP.replace('audio 1 ', 'audio 2 '))
+        ua.recvEvent(CCEventUpdate(latest))
+        self.assertEqual(tm.sent, [])
+        answer = MsgBody(SDP)
+        ua.recvEvent(CCEventConnect((200, 'OK', answer)))
+        self.assertEqual(tm.sent, ['ACK', 'INVITE'])
+        tm.acks[0].ack.setBody.assert_called_once_with(answer)
+        self.assertEqual(tm.new_tx[0].getBody().localStr(), latest.localStr())
+
+    def test_disconnect_drops_update_waiting_for_ack(self):
+        ua, tm, events = make_ua()
+        ua.state = UaStateConnected(ua)
+        ua.tr.ack = Mock(spec=SipRequest)
+        ua.deferACK(ua.tr, MsgBody(SDP))
+        ua.recvEvent(CCEventUpdate(MsgBody(SDP)))
+        ua.recvEvent(CCEventDisconnect())
+        self.assertEqual(tm.sent, ['ACK', 'BYE'])
+
     def test_connected_ack_answer_failure_acks_before_bye(self):
         for mode in ('inline', 'deferred', 'malformed'):
             with self.subTest(mode=mode):
