@@ -76,11 +76,14 @@ class UasStateUpdating(UasStateGeneric):
         return self._recvEventConnect(event, eh, self.ua.UasStatePreConnectNoWait)
 
     def _recvEventRedirect(self, event, eh):
+        self.ua.rSDP = self.ua.prev_rSDP
+        self.ua.refresh_rSDP = True
         super()._recvEventRedirect(event, eh, ack_wait = True)
         return (self.ua.UasStatePreConnectNoWait,)
 
     def _recvEventFail(self, event, eh):
-        self.ua.rSDP = None
+        self.ua.rSDP = self.ua.prev_rSDP
+        self.ua.refresh_rSDP = True
         self._sendFailResponse(event, eh, ack_wait = True)
         return (self.ua.UasStatePreConnectNoWait,)
 

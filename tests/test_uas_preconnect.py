@@ -351,10 +351,14 @@ class TestUasPreConnect(unittest.TestCase):
 
     def test_reinvite_fail_waits_for_ack(self):
         self.check_reinvite_no_wait(CCEventFail((488, 'Not Acceptable Here')))
-        self.assertIsNone(self.ua.rSDP)
+        self.assertEqual(self.ua.rSDP.localStr(), sdp(4000).localStr())
+        self.invite(3, sdp(4000))
+        self.assertTrue(self.events)
+        self.assertIsInstance(self.events[-1], CCEventUpdate)
 
     def test_reinvite_redirect_waits_for_ack(self):
         target = SipAddress('<sip:carol@127.0.0.1>')
         event = CCEventRedirect((302, 'Moved Temporarily', None, (target,)))
         final = self.check_reinvite_no_wait(event)
         self.assertEqual(str(final.getHFBody('contact').getUrl()), 'sip:carol@127.0.0.1')
+        self.assertEqual(self.ua.rSDP.localStr(), sdp(4000).localStr())

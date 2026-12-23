@@ -76,7 +76,11 @@ class UA(object):
     rTarget = None
     uasResp = None
     lSDP = None
+    prev_lSDP = None
+    refresh_lSDP = False
     rSDP = None
+    prev_rSDP = None
+    refresh_rSDP = False
     kaInterval = 0
     branch = None
     early_methods = {'ACK', 'PRACK', 'CANCEL', 'INVITE'}

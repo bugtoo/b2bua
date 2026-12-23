@@ -97,7 +97,7 @@ class UaStateConnected(UaStateGeneric):
                 return None
             for sect in body.content.sections:
                 sect.c_header.addr = '0.0.0.0'
-        elif (self.ua.rSDP is not None and
+        elif (not self.ua.refresh_rSDP and self.ua.rSDP is not None and
               self.ua.rSDP.localStr(as_bytes=True) == body.localStr(as_bytes=True)):
             self.ua.sendUasResponse(200, 'OK', self.ua.lSDP, (self.ua.lContact,))
             return None
@@ -111,6 +111,9 @@ class UaStateConnected(UaStateGeneric):
             event.max_forwards = req.getHFBody('max-forwards').getNum()
         except:
             pass
+        # A relay may still point at the rejected offer until this refresh.
+        self.ua.refresh_rSDP = False
+        self.ua.prev_rSDP = self.ua.rSDP
         cb = partial(self._inviteMediaDone, req, event, sip_t)
         if self.procRemoteSdpUpdate(event, body, req, callback = cb):
             return None
@@ -129,7 +132,7 @@ class UaStateConnected(UaStateGeneric):
     def _recvEventUpdate(self, event, eh):
         body = event.getData()
         fake_laddr = (('127.0.0.1', None), None)
-        if (self.ua.lSDP is not None and body is not None and
+        if (not self.ua.refresh_lSDP and self.ua.lSDP is not None and body is not None and
             self.ua.lSDP.localStr(fake_laddr, as_bytes=True) == body.localStr(fake_laddr, as_bytes=True)):
             if self.ua.rSDP is not None:
                 self.ua.equeue.append(CCEventConnect((200, 'OK', self.ua.rSDP.getCopy()), \
@@ -150,6 +153,8 @@ class UaStateConnected(UaStateGeneric):
             max_forwards_hf = None
         req = self.ua.genRequest('INVITE', body, extra_headers = eh, \
           max_forwards = max_forwards_hf)
+        self.ua.refresh_lSDP = False
+        self.ua.prev_lSDP = self.ua.lSDP
         self.ua.lSDP = body
         self.ua.newUacTransaction(req, req_extra_headers = eh)
         return (self.ua.UacStateUpdating,)
