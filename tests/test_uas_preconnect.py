@@ -358,3 +358,35 @@ class TestUasPreConnect(unittest.TestCase):
         event = CCEventRedirect((302, 'Moved Temporarily', None, (target,)))
         final = self.check_reinvite_no_wait(event)
         self.assertEqual(str(final.getHFBody('contact').getUrl()), 'sip:carol@127.0.0.1')
+
+    def check_refer(self):
+        state = self.ua.state
+        target = '<sip:carol@localhost?Replaces=dialog%3Bto-tag%3Dx%3Bfrom-tag%3Dy>'
+        for seq, values in enumerate(((), ('',), ('<sip:carol@>',), ('<bad:uri>',),
+                                      (target, target), (target,)), 3):
+            with self.subTest(values=values):
+                self.tm.sendResponse.reset_mock()
+                req = self.request('REFER', seq)
+                for value in values:
+                    req.appendHeader(SipHeader('Refer-To: ' + value))
+                self.ua.recvRequest(req, SimpleNamespace())
+                codes = [call.args[0].getSCode()[0] for call in self.tm.sendResponse.call_args_list]
+                if values == (target,):
+                    self.assertEqual(codes, [487, 202] if isinstance(state, UasStateUpdating) else [202])
+                    self.assertIsInstance(self.events[-1], CCEventDisconnect)
+                else:
+                    self.assertEqual(codes, [400])
+                    self.assertIs(self.ua.state, state)
+                    self.assertEqual(self.events, [])
+
+    def test_refer_while_updating(self):
+        self.reinvite(sdp(4004))
+        self.check_refer()
+
+    def test_refer_while_connected(self):
+        self.invite(1, sdp(4000))
+        ack_cb = self.final_response(CCEventConnect((200, 'OK', sdp(4002))),
+                                     UasStatePreConnectNoWait)
+        ack_cb(self.request('ACK', 1))
+        self.events.clear()
+        self.check_refer()

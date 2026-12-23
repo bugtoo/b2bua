@@ -144,6 +144,18 @@ class UaStateGeneric(object):
         req.sendResponse(491, 'Request Pending')
         return None
 
+    def _getRequestReferTo(self, req):
+        # Parse the lazy header before accepting or ending a pending INVITE.
+        if req.countHFs('refer-to') == 1:
+            try:
+                target = req.getHFBody('refer-to')
+                if target.getUrl().host:
+                    return target.getCopy()
+            except (ValueError, IndexError):
+                pass
+        req.sendResponse(400, 'Bad Request')
+        return None
+
     def _recvRequestBye(self, req):
         req.sendResponse(200, 'OK')
         #print('BYE received in the Connected state, going to the Disconnected state')

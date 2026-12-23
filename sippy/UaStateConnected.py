@@ -50,11 +50,10 @@ class UaStateConnected(UaStateGeneric):
             Timeout(self.keepAlive, self.ua.kaInterval)
 
     def _recvRequestRefer(self, req):
-        if req.countHFs('refer-to') == 0:
-            req.sendResponse(400, 'Bad Request')
+        also = self._getRequestReferTo(req)
+        if also is None:
             return None
         req.sendResponse(202, 'Accepted')
-        also = req.getHFBody('refer-to').getCopy()
         self.ua.equeue.append(CCEventDisconnect(also, rtime = req.rtime, origin = self.ua.origin))
         self.ua.recvEvent(CCEventDisconnect(rtime = req.rtime, origin = self.ua.origin))
         return None
