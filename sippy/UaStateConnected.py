@@ -43,6 +43,7 @@ class UaStateConnected(UaStateGeneric):
 
     def __init__(self, ua):
         self.keepalives = 0
+        self.pending_ev_update = None
         self.ka_tr = None
         super().__init__(ua)
         self.ua.branch = None
@@ -129,6 +130,9 @@ class UaStateConnected(UaStateGeneric):
     }
 
     def _recvEventUpdate(self, event, eh):
+        if self.ua.pending_tr is not None:
+            self.pending_ev_update = event
+            return None
         body = event.getData()
         fake_laddr = (('127.0.0.1', None), None)
         if (not self.ua.refresh_lSDP and self.ua.lSDP is not None and body is not None and
@@ -171,8 +175,12 @@ class UaStateConnected(UaStateGeneric):
         self.ua.connect_ts = event.rtime
         self.ua.lSDP = body
         self.ua.sendPendingACK(body)
+        pending = self.pending_ev_update
+        self.pending_ev_update = None
         for callback in self.ua.conn_cbs:
             callback(self.ua, event.rtime, self.ua.origin)
+        if pending is not None and self.ua.state is self:
+            self.ua.recvEvent(pending)
         return None
 
     recv_event_handlers = {
