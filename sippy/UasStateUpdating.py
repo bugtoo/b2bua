@@ -45,12 +45,11 @@ class UasStateUpdating(UasStateGeneric):
         return self._disconnectFromRequest(req)
 
     def _recvRequestRefer(self, req):
-        if req.countHFs('refer-to') == 0:
-            req.sendResponse(400, 'Bad Request')
+        also = self._getRequestReferTo(req)
+        if also is None:
             return None
         self.ua.sendUasResponse(487, 'Request Terminated')
         req.sendResponse(202, 'Accepted')
-        also = req.getHFBody('refer-to').getCopy()
         self.ua.cancelCreditTimer()
         return self._disconnectFromRequest(req, also, copy_reason = False)
 
