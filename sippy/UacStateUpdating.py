@@ -102,6 +102,8 @@ class UacStateUpdating(UaStateGeneric):
             reason_rfc3326 = resp.getHFBody('reason')
         except:
             reason_rfc3326 = None
+        self.ua.lSDP = self.ua.prev_lSDP
+        self.ua.refresh_lSDP = True
         if code in (301, 302) and resp.countHFs('contact') > 0:
             scode = (code, reason, body, (resp.getHFBody('contact').getUri().getCopy(),))
             event = CCEventRedirect(scode, rtime = resp.rtime, origin = self.ua.origin)
@@ -110,7 +112,6 @@ class UacStateUpdating(UaStateGeneric):
             scode = (code, reason, body, redirects)
             event = CCEventRedirect(scode, rtime = resp.rtime, origin = self.ua.origin)
         else:
-            self.ua.lSDP = None
             event = CCEventFail(scode, rtime = resp.rtime, origin = self.ua.origin)
         event.reason_rfc3326 = reason_rfc3326
 

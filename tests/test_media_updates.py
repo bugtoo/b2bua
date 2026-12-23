@@ -409,6 +409,26 @@ class TestUpdateWithBody(unittest.TestCase):
         self.assertEqual(ua.rSDP.content.sections[0].c_header.addr, '10.0.0.2')
 
 
+class TestRejectedReinvite(unittest.TestCase):
+    def test_rejected_offer_restores_local_sdp(self):
+        ua, tm, events = make_ua()
+        ua.state = UaStateConnected(ua)
+        ua.lSDP = established = MsgBody(SDP)
+        ua.recvEvent(CCEventUpdate(MsgBody(SDP.replace("127.0.0.1", "127.0.0.2"))))
+        self.assertEqual(tm.sent, ["INVITE"])
+        ua.recvResponse(make_response(488, "Not Acceptable Here"), ua.tr)
+        self.assertIsInstance(ua.state, UaStateConnected)
+        self.assertIs(ua.lSDP, established)
+        changes = []
+        def relay(body, cb):
+            changes.append(body)
+            return body
+        ua.on_local_sdp_change = relay
+        refresh = MsgBody(SDP)
+        ua.recvEvent(CCEventUpdate(refresh))
+        self.assertEqual(changes, [refresh])
+
+
 class TestUacUpdateEvent(unittest.TestCase):
     """CCEventUpdate in the UAC progressing state sends an outgoing
     UPDATE with the new local SDP."""
