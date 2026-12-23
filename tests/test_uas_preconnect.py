@@ -312,6 +312,17 @@ class TestUasPreConnect(unittest.TestCase):
         self.ua.startCreditTimer.reset_mock()
         self.events.clear()
 
+    def test_reinvite_provisional_keeps_updating(self):
+        self.reinvite(sdp(4004))
+        state, established = self.ua.state, self.ua.lSDP
+        self.ua.recvEvent(CCEventRing((183, 'Session Progress', sdp(4006))))
+        response = self.tm.sendResponse.call_args.args[0]
+        self.assertEqual(response.getSCode()[0], 183)
+        self.assertEqual(response.getBody().localStr(), sdp(4006).localStr())
+        self.assertIs(self.ua.state, state)
+        self.assertIs(self.ua.lSDP, established)
+        self.final_response(CCEventFail((488, 'Not Acceptable Here')), UasStatePreConnectNoWait)
+
     def test_reinvite_preconnect_replaces_credit_timer_at_ack(self):
         self.reinvite(None)
         self.ua.credit_timer = old_credit = Mock()

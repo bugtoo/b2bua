@@ -59,6 +59,12 @@ class UasStateUpdating(UasStateGeneric):
       'REFER': _recvRequestRefer,
     }
 
+    def _recvEventRing(self, event, eh):
+        # A provisional response neither commits the offer nor changes state.
+        established = self.ua.lSDP
+        super()._recvEventRing(event, eh)
+        self.ua.lSDP = established
+
     def _recvEventConnect(self, event, eh, next_state):
         cdata = self._getConnectData(event)
         if cdata is None:
@@ -95,7 +101,7 @@ class UasStateUpdating(UasStateGeneric):
         return (self.ua.UaStateDisconnected, self.ua.disc_cbs, event.rtime, event.origin)
 
     recv_event_handlers = {
-      CCEventRing: UasStateGeneric._recvEventRing,
+      CCEventRing: _recvEventRing,
       CCEventPreConnect: _recvEventPreConnect,
       CCEventConnect: _recvEventConnectNoWait,
       CCEventRedirect: _recvEventRedirect,
